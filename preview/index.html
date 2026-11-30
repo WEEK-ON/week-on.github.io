@@ -123,10 +123,15 @@ const ZONE = {"zone":[[37.504183,126.979852],[37.50438,126.979856],[37.504381,12
       if (sel === i) { clearSel(); return; }
       clearSel(); sel = i;
       const d = ZONE.dongs[i], paths = d.rings.map(r => r.map(LL));
-      const fillP = new N.Polygon({ map, paths, fillColor: '#fff', fillOpacity: 0.25, strokeWeight: 0, clickable: true, zIndex: 30 });
+      const out = [[37.30, 126.60], [37.30, 127.40], [37.80, 127.40], [37.80, 126.60]];
+      const holes = d.rings.map(r => { const h = r.slice(); if (Math.sign(area(out)) === Math.sign(area(h))) h.reverse(); return h.map(LL); });
+      const dim = new N.Polygon({ map, paths: [out.map(LL), ...holes], fillColor: '#000', fillOpacity: 0.32, strokeWeight: 0, clickable: true, zIndex: 29 });
+      N.Event.addListener(dim, 'click', clearSel);
+      glow.push(dim);
+      const fillP = new N.Polygon({ map, paths, fillColor: '#fff', fillOpacity: 0.12, strokeWeight: 0, clickable: true, zIndex: 30 });
       N.Event.addListener(fillP, 'click', () => select(i));
       glow.push(fillP);
-      [[10, '#000', 0.22], [16, '#fff', 0.25], [10, '#fff', 0.45], [5, '#fff', 0.8], [2.5, '#fff', 1]].forEach(([w, c, o]) =>
+      [[14, '#000', 0.25], [20, '#fff', 0.3], [12, '#fff', 0.55], [6, '#fff', 0.9], [3, '#fff', 1]].forEach(([w, c, o]) =>
         paths.forEach(path => glow.push(new N.Polyline({ map, path, strokeColor: c, strokeWeight: w, strokeOpacity: o, strokeLineJoin: 'round', clickable: false, zIndex: 31 }))));
       selBox.textContent = d.gu + ' ' + d.name;
       selBox.classList.add('on');
