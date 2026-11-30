@@ -24,6 +24,8 @@ body{font:15px/1.4 'Noto Sans KR',system-ui,sans-serif;color:var(--ink);overflow
 .title b{display:block;font-weight:900;font-size:19px;letter-spacing:-.02em}
 .title b i{font-style:normal;color:var(--red)}
 .title span{font-size:12.5px;color:var(--sub)}
+.sel{margin-left:auto;display:none;font-weight:700;font-size:14px;white-space:nowrap;background:#111;color:#fff}.sel.on{display:block}.sel.on~.status{margin-left:0}
+.dong{cursor:pointer}.dong.on{background:#111;color:#fff;border-color:#111}
 .status{margin-left:auto;font-weight:700;font-size:14px;display:none;white-space:nowrap}
 .status.in{display:block;background:#0b8a4a;color:#fff}
 .status.out{display:block;background:var(--red);color:#fff}
@@ -47,7 +49,8 @@ body{font:15px/1.4 'Noto Sans KR',system-ui,sans-serif;color:var(--ink);overflow
 <div id="map"></div>
 
 <div class="top">
-  <div class="card title"><b>WEEK ON · <i>서초사당</i> 배달 구역</b><span>빨간 선 안쪽이 내 구역이에요</span></div>
+  <div class="card title"><b>WEEK ON · <i>서초사당</i> 배달 구역</b><span>빨간 선 안쪽이 내 구역이에요 · 동을 누르면 강조돼요</span></div>
+  <div class="card sel" id="sel"></div>
   <div class="card status" id="status"></div>
 </div>
 
@@ -106,16 +109,52 @@ const ZONE = {"zone":[[37.49083,126.960796],[37.491496,126.961414],[37.492465,12
     if (Math.sign(area(outer)) === Math.sign(area(hole))) hole.reverse();
     new N.Polygon({ map, paths: [outer.map(LL), hole.map(LL)], fillColor: '#000', fillOpacity: 0.28, strokeWeight: 0, clickable: false });
 
-    // 빨간 테두리
-    new N.Polygon({ map, paths: [ZONE.zone.map(LL)], strokeColor: '#e5161b', strokeWeight: 4, strokeOpacity: 1, fillColor: '#e5161b', fillOpacity: 0.04, clickable: false });
+    // 동 선택 → 흰색 빛나는 테두리
+    const glow = [];
+    let sel = -1, lastPick = 0;
+    const selBox = document.getElementById('sel');
+    const clearSel = () => {
+      glow.forEach(g => g.setMap(null)); glow.length = 0; sel = -1;
+      selBox.classList.remove('on');
+      document.querySelectorAll('.dong.on').forEach(e => e.classList.remove('on'));
+    };
+    const select = i => {
+      lastPick = Date.now();
+      if (sel === i) { clearSel(); return; }
+      clearSel(); sel = i;
+      const d = ZONE.dongs[i], paths = d.rings.map(r => r.map(LL));
+      const out = [[37.30, 126.60], [37.30, 127.40], [37.80, 127.40], [37.80, 126.60]];
+      const holes = d.rings.map(r => { const h = r.slice(); if (Math.sign(area(out)) === Math.sign(area(h))) h.reverse(); return h.map(LL); });
+      const dim = new N.Polygon({ map, paths: [out.map(LL), ...holes], fillColor: '#000', fillOpacity: 0.32, strokeWeight: 0, clickable: true, zIndex: 29 });
+      N.Event.addListener(dim, 'click', clearSel);
+      glow.push(dim);
+      const fillP = new N.Polygon({ map, paths, fillColor: '#fff', fillOpacity: 0.12, strokeWeight: 0, clickable: true, zIndex: 30 });
+      N.Event.addListener(fillP, 'click', () => select(i));
+      glow.push(fillP);
+      [[14, '#000', 0.25], [20, '#fff', 0.3], [12, '#fff', 0.55], [6, '#fff', 0.9], [3, '#fff', 1]].forEach(([w, c, o]) =>
+        paths.forEach(path => glow.push(new N.Polyline({ map, path, strokeColor: c, strokeWeight: w, strokeOpacity: o, strokeLineJoin: 'round', clickable: false, zIndex: 31 }))));
+      selBox.textContent = d.gu + ' ' + d.name;
+      selBox.classList.add('on');
+      const el = document.querySelector('.dong[data-i="' + i + '"]');
+      if (el) el.classList.add('on');
+    };
+    N.Event.addListener(map, 'click', () => { if (Date.now() - lastPick > 300) clearSel(); });
 
-    // 동 경계 + 동 이름
+    // 동 경계 + 동 이름 + 클릭 영역
     const dongLines = [], dongLabels = [];
-    ZONE.dongs.forEach(d => {
-      d.rings.forEach(r => dongLines.push(new N.Polyline({ map, path: r.map(LL), strokeColor: '#e5161b', strokeWeight: 1.5, strokeOpacity: 0.55, strokeStyle: 'shortdash', clickable: false })));
-      dongLabels.push(new N.Marker({ position: LL(d.label), map, clickable: false, zIndex: 50,
-        icon: { content: '<div class="dong">' + d.name + '</div>', anchor: new N.Point(0, 0) } }));
+    ZONE.dongs.forEach((d, i) => {
+      d.rings.forEach(r => dongLines.push(new N.Polyline({ map, path: r.map(LL), strokeColor: '#000', strokeWeight: 1.5, strokeOpacity: 0.75, clickable: false, zIndex: 10 })));
+      const hit = new N.Polygon({ map, paths: d.rings.map(r => r.map(LL)), fillColor: '#e5161b', fillOpacity: 0.04, strokeWeight: 0, clickable: true, zIndex: 5 });
+      N.Event.addListener(hit, 'click', () => select(i));
+      const lab = new N.Marker({ position: LL(d.label), map, zIndex: 50,
+        icon: { content: '<div class="dong" data-i="' + i + '">' + d.name + '</div>', anchor: new N.Point(0, 0) } });
+      N.Event.addListener(lab, 'click', () => select(i));
+      dongLabels.push(lab);
     });
+
+    // 빨간 테두리 (동 경계선 위에)
+    new N.Polyline({ map, path: ZONE.zone.map(LL), strokeColor: '#e5161b', strokeWeight: 4, strokeOpacity: 1, strokeLineJoin: 'round', clickable: false, zIndex: 20 });
+
     let showDong = true;
     const syncDong = () => {
       const lab = showDong && map.getZoom() <= 16;
