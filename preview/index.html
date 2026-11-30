@@ -123,8 +123,11 @@ const ZONE = {"zone":[[37.504183,126.979852],[37.50438,126.979856],[37.504381,12
       if (sel === i) { clearSel(); return; }
       clearSel(); sel = i;
       const d = ZONE.dongs[i], paths = d.rings.map(r => r.map(LL));
-      [[10, '#000', 0.22, 0], [16, '#fff', 0.25, 0], [10, '#fff', 0.45, 0], [5, '#fff', 0.8, 0], [2.5, '#fff', 1, 0.25]].forEach(([w, c, o, f]) =>
-        glow.push(new N.Polygon({ map, paths, strokeColor: c, strokeWeight: w, strokeOpacity: o, fillColor: '#fff', fillOpacity: f, clickable: false, zIndex: 30 })));
+      const fillP = new N.Polygon({ map, paths, fillColor: '#fff', fillOpacity: 0.25, strokeWeight: 0, clickable: true, zIndex: 30 });
+      N.Event.addListener(fillP, 'click', () => select(i));
+      glow.push(fillP);
+      [[10, '#000', 0.22], [16, '#fff', 0.25], [10, '#fff', 0.45], [5, '#fff', 0.8], [2.5, '#fff', 1]].forEach(([w, c, o]) =>
+        paths.forEach(path => glow.push(new N.Polyline({ map, path, strokeColor: c, strokeWeight: w, strokeOpacity: o, strokeLineJoin: 'round', clickable: false, zIndex: 31 }))));
       selBox.textContent = d.gu + ' ' + d.name;
       selBox.classList.add('on');
       const el = document.querySelector('.dong[data-i="' + i + '"]');
@@ -136,7 +139,7 @@ const ZONE = {"zone":[[37.504183,126.979852],[37.50438,126.979856],[37.504381,12
     const dongLines = [], dongLabels = [];
     ZONE.dongs.forEach((d, i) => {
       d.rings.forEach(r => dongLines.push(new N.Polyline({ map, path: r.map(LL), strokeColor: '#000', strokeWeight: 1.5, strokeOpacity: 0.75, clickable: false, zIndex: 10 })));
-      const hit = new N.Polygon({ map, paths: d.rings.map(r => r.map(LL)), fillColor: '#fff', fillOpacity: 0.01, strokeWeight: 0, clickable: true, zIndex: 5 });
+      const hit = new N.Polygon({ map, paths: d.rings.map(r => r.map(LL)), fillColor: '#e5161b', fillOpacity: 0.04, strokeWeight: 0, clickable: true, zIndex: 5 });
       N.Event.addListener(hit, 'click', () => select(i));
       const lab = new N.Marker({ position: LL(d.label), map, zIndex: 50,
         icon: { content: '<div class="dong" data-i="' + i + '">' + d.name + '</div>', anchor: new N.Point(0, 0) } });
@@ -145,7 +148,7 @@ const ZONE = {"zone":[[37.504183,126.979852],[37.50438,126.979856],[37.504381,12
     });
 
     // 빨간 테두리 (동 경계선 위에)
-    new N.Polygon({ map, paths: [ZONE.zone.map(LL)], strokeColor: '#e5161b', strokeWeight: 4, strokeOpacity: 1, fillColor: '#e5161b', fillOpacity: 0.04, clickable: false, zIndex: 20 });
+    new N.Polyline({ map, path: ZONE.zone.map(LL), strokeColor: '#e5161b', strokeWeight: 4, strokeOpacity: 1, strokeLineJoin: 'round', clickable: false, zIndex: 20 });
 
     let showDong = true;
     const syncDong = () => {
